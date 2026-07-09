@@ -59,7 +59,7 @@
   }
   .btn.secondary{background:transparent; border:1px solid var(--line); color:var(--text);}
   .small{font-size:12px; color:var(--text-dim);}
-  .prova-select{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;}
+  .prova-select{display:block; margin-bottom:10px;}
   .prova-select .chip.active{background:var(--accent); color:#001f3a; border-color:var(--accent);}
   .panel-title{display:flex; justify-content:space-between; align-items:center;}
   .close-x{cursor:pointer; color:var(--text-dim); font-size:20px; padding:0 6px;}
@@ -188,6 +188,22 @@ function classificarPrevia(prova){
     tempo: temposReais[i.clube] != null ? temposReais[i.clube] : parseTempo(i.tempo_insc)
   }));
   return classificar(lista);
+}
+
+// versão usada só na tabela de inserção: SÓ tempos já guardados, sem previsão pelo tempo de inscrição
+// clubes sem tempo guardado aparecem com 0 pontos, para não confundir antes de guardares nada
+function previaLocal(prova){
+  const temposReais = {};
+  ['serie_1','serie_2'].forEach(sk=>{
+    (prova.series[sk]||[]).forEach(r=>{ temposReais[r.clube] = r.tempo; });
+  });
+  const comTempo = prova.inscricoes
+    .filter(i=>temposReais[i.clube] != null)
+    .map(i=>({clube:i.clube, nadador:i.nadador, tempo:temposReais[i.clube]}));
+  const semTempo = prova.inscricoes
+    .filter(i=>temposReais[i.clube] == null)
+    .map(i=>({clube:i.clube, nadador:i.nadador, tempo:null, posicao:null, pontos:0}));
+  return [...classificar(comTempo), ...semTempo];
 }
 
 // devolve a classificação "corrente" de uma prova + se é final (só depois de VALIDADA)
@@ -362,12 +378,85 @@ function showClube(clube){
 
 // ---------- FORM DE INSERÇÃO DE RESULTADOS ----------
 let provaSelecionada = null;
+// ---------- SEEDING (pista/série) POR SESSÃO ----------
+// Padrão "false final" para 16 clubes: melhor 4 clubes pista central primeiro
+const PADRAO_16 = [
+  {serie:"serie_2", pista:4}, {serie:"serie_2", pista:5}, {serie:"serie_2", pista:3}, {serie:"serie_2", pista:6},
+  {serie:"serie_2", pista:2}, {serie:"serie_2", pista:7}, {serie:"serie_2", pista:1}, {serie:"serie_2", pista:8},
+  {serie:"serie_1", pista:4}, {serie:"serie_1", pista:5}, {serie:"serie_1", pista:3}, {serie:"serie_1", pista:6},
+  {serie:"serie_1", pista:2}, {serie:"serie_1", pista:7}, {serie:"serie_1", pista:1}, {serie:"serie_1", pista:8}
+];
+
+// devolve ranking de clubes (melhor primeiro) antes da prova, com desempate por contagem de 1ºs, 2ºs, etc.
+function rankingParaSeeding(genero, prova){
+  const d = DATA[genero];
+  if(prova.sessao === 1){
+    // 1ª sessão: usa a classificação do ano anterior (ordem de inserção dos clubes)
+    return d.clubes.slice();
+  }
+  // sessões seguintes: pontos acumulados nas sessões já disputadas (< prova.sessao), com desempate
+  const provasAnteriores = d.provas.filter(p=>p.sessao < prova.sessao && p.validado);
+  const pontos = {}; const contagemPosicoes = {}; // clube -> {1:x,2:y,...}
+  d.clubes.forEach(c=>{ pontos[c]=0; contagemPosicoes[c]={}; });
+  provasAnteriores.forEach(p=>{
+    const final = classificarFinal(p);
+    if(!final) return;
+    final.forEach(l=>{
+      if(!l.clube) return;
+      pontos[l.clube] += l.pontos;
+      if(l.posicao){
+        contagemPosicoes[l.clube][l.posicao] = (contagemPosicoes[l.clube][l.posicao]||0) + 1;
+      }
+    });
+  });
+  const nClubes = d.clubes.length;
+  return d.clubes.slice().sort((a,b)=>{
+    if(pontos[b] !== pontos[a]) return pontos[b]-pontos[a];
+    // desempate: mais 1ºs lugares, depois mais 2ºs, etc.
+    for(let pos=1; pos<=nClubes; pos++){
+      const ca = contagemPosicoes[a][pos]||0, cb = contagemPosicoes[b][pos]||0;
+      if(cb !== ca) return cb-ca;
+    }
+    return 0;
+  });
+}
+
+// devolve mapa clube -> {serie, pista} para uma prova
+function seedingDaProva(genero, prova){
+  const ranking = rankingParaSeeding(genero, prova);
+  const mapa = {};
+  const nClubes = ranking.length;
+  ranking.forEach((clube,i)=>{
+    if(nClubes === 16){
+      mapa[clube] = PADRAO_16[i];
+    } else {
+      // fallback genérico: piores na série 1, melhores na série 2, pistas centrais para fora
+      const metade = Math.ceil(nClubes/2);
+      const serie = i < metade ? "serie_2" : "serie_1";
+      const posNaSerie = i < metade ? i : i - metade;
+      const ordemPistas = [4,5,3,6,2,7,1,8];
+      mapa[clube] = {serie, pista: ordemPistas[posNaSerie] ?? (posNaSerie+1)};
+    }
+  });
+  return mapa;
+}
+
 function renderProvaSelect(){
   const d = DATA[genero];
   const sel = document.getElementById("provaSelect");
-  sel.innerHTML = d.provas.map(p=>
-    `<div class="chip ${p.id===provaSelecionada?'active':''}" onclick="selecionarProva('${p.id}')">${p.nome}</div>`
-  ).join("");
+  const sessoes = [...new Set(d.provas.map(p=>p.sessao))].sort((a,b)=>a-b);
+  sel.innerHTML = sessoes.map(s=>{
+    const provasDaSessao = d.provas.filter(p=>p.sessao===s);
+    return `
+      <div style="width:100%; margin-bottom:6px;">
+        <div class="small" style="margin:6px 0 4px; font-weight:700; color:#00c4cc;">${s}ª Sessão</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          ${provasDaSessao.map(p=>
+            `<div class="chip ${p.id===provaSelecionada?'active':''}" onclick="selecionarProva('${p.id}')">${p.nome}${p.validado?' ✓':''}</div>`
+          ).join("")}
+        </div>
+      </div>`;
+  }).join("");
 }
 function selecionarProva(id){
   provaSelecionada = id;
@@ -380,7 +469,9 @@ function renderSerieForm(){
   const d = DATA[genero];
   const prova = d.provas.find(p=>p.id===provaSelecionada);
   const ambasSeries = prova.series.serie_1 && prova.series.serie_2;
-  const preview = classificarPrevia(prova).sort((a,b)=>(a.posicao||99)-(b.posicao||99));
+  const preview = previaLocal(prova).sort((a,b)=>(a.posicao||99)-(b.posicao||99));
+  const seeding = seedingDaProva(genero, prova); // clube -> {serie, pista}
+  const origemSeeding = prova.sessao===1 ? "ano anterior" : `fim da sessão ${prova.sessao-1}`;
 
   form.innerHTML = `
     <div style="display:flex; gap:20px; flex-wrap:wrap;">
@@ -388,15 +479,19 @@ function renderSerieForm(){
         <div class="small" style="margin-bottom:8px;">Série 1: ${prova.series.serie_1?'✓ inserida':'por inserir'} &nbsp;|&nbsp; Série 2: ${prova.series.serie_2?'✓ inserida':'por inserir'}
           ${prova.validado?'&nbsp;|&nbsp;<span class="badge final">VALIDADA</span>':''}
         </div>
+        <p class="small">Pistas atribuídas com base na classificação: ${origemSeeding}</p>
         ${['serie_1','serie_2'].map(sk=>{
-          const inscsDaSerie = prova.inscricoes.filter(insc=>insc.serie===sk);
+          const inscsDaSerie = prova.inscricoes
+            .filter(insc=>seeding[insc.clube]?.serie===sk)
+            .sort((a,b)=>(seeding[a.clube]?.pista||0)-(seeding[b.clube]?.pista||0));
           if(inscsDaSerie.length===0) return `<div class="small" style="margin-bottom:10px;">${sk==='serie_1'?'Série 1':'Série 2'}: sem clubes atribuídos.</div>`;
           return `
           <div style="margin-bottom:14px;">
             <strong style="font-size:13px;">${sk==='serie_1'?'Série 1':'Série 2'}</strong>
             ${inscsDaSerie.map(insc=>`
               <div style="display:flex;align-items:center;gap:10px;margin:6px 0;">
-                <span style="width:140px;">${insc.clube}</span>
+                <span style="width:28px; color:#6b8fa8; font-size:12px;">P${seeding[insc.clube]?.pista}</span>
+                <span style="width:130px;">${insc.clube}</span>
                 <input class="tempo" placeholder="ex: 3245" maxlength="6"
                   id="t_${sk}_${insc.clube.replace(/\s/g,'')}"
                   value="${prova.series[sk]?.find(x=>x.clube===insc.clube)?.tempoRaw || ''}"
@@ -433,7 +528,8 @@ function renderSerieForm(){
 function guardarSerie(sk){
   const d = DATA[genero];
   const prova = d.provas.find(p=>p.id===provaSelecionada);
-  const inscsDaSerie = prova.inscricoes.filter(insc=>insc.serie===sk);
+  const seeding = seedingDaProva(genero, prova);
+  const inscsDaSerie = prova.inscricoes.filter(insc=>seeding[insc.clube]?.serie===sk);
   const resultados = inscsDaSerie.map(insc=>{
     const val = document.getElementById(`t_${sk}_${insc.clube.replace(/\s/g,'')}`).value;
     return {clube:insc.clube, nadador:insc.nadador, tempoRaw:val, tempo: val?parseTempo(val):null};
