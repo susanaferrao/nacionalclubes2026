@@ -6,15 +6,52 @@
 <title>Previsão de Classificação — Protótipo</title>
 <style>
   :root{
-    --bg1:#001f3a; --bg2:#0a2a4a; --accent:#00c4cc; --accent2:#ff8c00;
+    --bg1:#001f3a; --bg2:#0a2a4a; --bggrad2:#000f1e; --accent:#00c4cc; --accent2:#ff8c00;
     --text:#f0f7ff; --text-dim:#6b8fa8; --line:#1a3a4a; --card:#0a2a4a;
     --red:#e74c3c; --green:#27ae60;
+    --eixo:#1a3a4a; --texto-eixo:#6b8fa8; --contorno-ponto:#001f3a;
+    --card-radius:12px;
+    --card-shadow: 0 20px 40px rgba(0,0,0,0.35), 0 0 0 1px rgba(255,255,255,0.05);
+    --fundo-manchas:
+      radial-gradient(ellipse at 20% 50%, #005fa3 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, #0090e0 0%, transparent 50%),
+      radial-gradient(ellipse at 60% 80%, #003d6b 0%, transparent 60%),
+      #001f3a;
+    --fundo-linhas: repeating-linear-gradient(0deg, transparent, transparent 38px, rgba(0,196,204,0.04) 38px, rgba(0,196,204,0.04) 40px);
+  }
+  /* valores exatos retirados do tema claro (.light-mode) do Swimmin */
+  body.tema-claro{
+    --bg1:#f2f5f4; --bg2:#ffffff; --bggrad2:#f2f5f4; --accent:#34A0A4; --accent2:#e07a00;
+    --text:#1a2e3a; --text-dim:#6a8fa0; --line:#d8eaf4; --card:#ffffff;
+    --red:#c0392b; --green:#76C893;
+    --eixo:#d8eaf4; --texto-eixo:#6a8fa0; --contorno-ponto:#ffffff;
+    --card-radius:24px;
+    --card-shadow: 0 32px 64px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.3), inset 0 1px 0 rgba(255,255,255,0.8);
+    --fundo-manchas:
+      radial-gradient(ellipse 60% 40% at 15% 20%, rgba(118,200,147,0.10) 0%, transparent 100%),
+      radial-gradient(ellipse 55% 45% at 85% 80%, rgba(52,160,164,0.09) 0%, transparent 100%),
+      #f2f5f4;
+    --fundo-linhas: none;
   }
   *{box-sizing:border-box;}
   body{
-    margin:0; background:linear-gradient(160deg,var(--bg1),#000f1e);
+    margin:0; background:#001f3a;
     color:var(--text); font-family:'DM Sans',sans-serif; min-height:100vh; padding:16px;
+    position:relative;
   }
+  /* efeito "água" — manchas de cor de fundo, iguais ao Swimmin */
+  body::before{
+    content:''; position:fixed; inset:0; z-index:0;
+    background: var(--fundo-manchas);
+  }
+  /* linhas de onda animadas — só no tema escuro */
+  body::after{
+    content:''; position:fixed; inset:0; z-index:0;
+    background-image: var(--fundo-linhas, none);
+    animation: drift 8s ease-in-out infinite alternate;
+  }
+  @keyframes drift{ from{transform:translateY(0);} to{transform:translateY(6px);} }
+  #app{ position:relative; z-index:1; }
   h1,h2,h3{font-family:'Bebas Neue',sans-serif; letter-spacing:1px; margin:0 0 8px;}
   h1{font-size:28px; color:var(--accent);}
   .toggle{
@@ -27,8 +64,8 @@
   }
   .toggle button.active{background:var(--accent); color:#001f3a;}
   .card{
-    background:var(--card); border:1px solid var(--line); border-radius:12px;
-    padding:16px; margin-bottom:16px;
+    background:var(--card); border:1px solid var(--line); border-radius:var(--card-radius);
+    padding:16px; margin-bottom:16px; box-shadow:var(--card-shadow);
   }
   .legend{display:flex; gap:16px; font-size:13px; color:var(--text-dim); margin-bottom:8px; flex-wrap:wrap;}
   .legend span{display:flex; align-items:center; gap:6px;}
@@ -41,7 +78,9 @@
   }
   .chip:hover{border-color:var(--accent);}
   table{width:100%; border-collapse:collapse; margin-top:10px; font-size:14px;}
-  table.wide{min-width:560px;}
+  table.wide{min-width:680px;}
+  table.wide th{white-space:normal; text-align:center; line-height:1.25;}
+  table.wide td.num{text-align:center;}
   .table-scroll{overflow-x:auto; -webkit-overflow-scrolling:touch; margin-top:4px;}
   th{text-align:left; color:var(--text-dim); font-weight:500; font-size:12px; text-transform:uppercase; letter-spacing:.5px; padding:6px 8px; border-bottom:1px solid var(--line);}
   td{padding:8px; border-bottom:1px solid rgba(255,255,255,.05);}
@@ -80,8 +119,14 @@
 </style>
 </head>
 <body>
+<div id="app">
 
-<h1>Previsão de Classificação — Protótipo</h1>
+<div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+  <h1 style="margin:0;">Previsão de Classificação — Protótipo</h1>
+  <button id="btnTema" onclick="alternarTema()" class="btn secondary" style="padding:6px 12px; font-size:12px; white-space:nowrap;">☀ Modo claro</button>
+</div>
+<p class="small" style="margin:4px 0 12px; color:var(--accent2);">⚠ Resultados não oficiais — consultar a FPN para resultados oficiais.</p>
+
 <div class="toggle" id="genToggle" style="margin-left:auto; margin-right:auto;">
   <button data-g="feminino" class="active">Feminino</button>
   <button data-g="masculino">Masculino</button>
@@ -91,11 +136,14 @@
   <h3>Classificação Geral</h3>
   <p class="small" id="classGeralSub"></p>
   <div class="table-scroll"><table id="tabelaClassGeral" class="wide"></table></div>
+  <p class="small" style="margin-top:6px;">P = Pontos &nbsp;·&nbsp; D = Diferença para o próximo &nbsp;·&nbsp; PP = Pontos Previstos &nbsp;·&nbsp; CFP = Classificação Final Prevista &nbsp;·&nbsp; C25 = Classificação 2025/26</p>
 </div>
 
 <div class="card">
-  <div class="panel-title"><h3>Progressão de classificação por clube</h3></div>
-  <svg id="chart" viewBox="0 0 800 520"></svg>
+  <div class="panel-title"><h3>Progressão de classificação por clube</h3><span id="btnResetSelecao"></span></div>
+  <div style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
+    <svg id="chart" viewBox="0 0 800 910" style="min-width:900px;"></svg>
+  </div>
   <div class="legend" id="legend"></div>
 </div>
 
@@ -245,11 +293,23 @@ function calcularSeries(clubes, provas){
 }
 
 // ---------- RENDER GRÁFICO ----------
+const SELECIONADOS = { feminino: new Set(), masculino: new Set() };
+
+function toggleSelecaoClube(clube){
+  const set = SELECIONADOS[genero];
+  if(set.has(clube)) set.delete(clube); else set.add(clube);
+  renderChart();
+}
+function limparSelecao(){
+  SELECIONADOS[genero].clear();
+  renderChart();
+}
+
 function renderChart(){
   const d = DATA[genero];
   const linhas = calcularSeries(d.clubes, d.provas);
   const svg = document.getElementById("chart");
-  const W=800,H=520,padL=50,padR=30,padT=20,padB=60;
+  const W=800,H=910,padL=50,padR=30,padT=20,padB=60;
   const provas = d.provas.slice().sort((a,b)=>a.ordem-b.ordem);
   // eixo X agora inclui o ponto "Partida" antes da 1ª prova
   const eixoX = [{id:null, sigla:"Partida", nome:"Partida"}, ...provas];
@@ -258,56 +318,80 @@ function renderChart(){
   // eixo Y por POSIÇÃO: 1º em cima (padT), último em baixo (H-padB)
   const y = posicao => padT + ((posicao-1)/(Math.max(1,nClubes-1)))*(H-padT-padB);
 
+  const selecionados = SELECIONADOS[genero];
+  const emModoFiltro = selecionados.size > 0;
+  const temaClaro = document.body.classList.contains('tema-claro');
+  const opacidadeApagado = temaClaro ? 0.12 : 0.3; // clubes não selecionados ficam mais apagados no tema claro
+  const estiloComputado = getComputedStyle(document.body);
+  const corEixo = estiloComputado.getPropertyValue('--eixo').trim();
+  const corTextoEixo = estiloComputado.getPropertyValue('--texto-eixo').trim();
+  const corContornoPonto = estiloComputado.getPropertyValue('--contorno-ponto').trim();
+
   let svgContent = "";
   // eixos
-  svgContent += `<line x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}" stroke="#1a3a4a"/>`;
-  svgContent += `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H-padB}" stroke="#1a3a4a"/>`;
+  svgContent += `<line x1="${padL}" y1="${H-padB}" x2="${W-padR}" y2="${H-padB}" stroke="${corEixo}"/>`;
+  svgContent += `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H-padB}" stroke="${corEixo}"/>`;
   // labels eixo Y (posições)
   for(let p=1; p<=nClubes; p++){
-    svgContent += `<text x="${padL-10}" y="${y(p)+3}" fill="#6b8fa8" font-size="10" text-anchor="end" font-family="DM Sans">${p}º</text>`;
-    svgContent += `<line x1="${padL}" y1="${y(p)}" x2="${W-padR}" y2="${y(p)}" stroke="#1a3a4a" stroke-width="0.5" opacity="0.4"/>`;
+    svgContent += `<text x="${padL-10}" y="${y(p)+3}" fill="${corTextoEixo}" font-size="10" text-anchor="end" font-family="DM Sans">${p}º</text>`;
+    svgContent += `<line x1="${padL}" y1="${y(p)}" x2="${W-padR}" y2="${y(p)}" stroke="${corEixo}" stroke-width="0.5" opacity="0.4"/>`;
   }
   // labels eixo X (Partida + siglas das provas) — clicáveis, exceto "Partida"
   eixoX.forEach((p,i)=>{
     const clicavel = p.id!=null;
-    svgContent += `<text x="${x(i)}" y="${H-padB+18}" fill="${clicavel?'#00c4cc':'#6b8fa8'}" font-size="10" text-anchor="middle" font-family="DM Sans" ${clicavel?`style="cursor:pointer" onclick="showProva('${p.id}')"`:''}>${p.sigla||p.nome}</text>`;
+    svgContent += `<text x="${x(i)}" y="${H-padB+18}" fill="${clicavel?'#00c4cc':corTextoEixo}" font-size="10" text-anchor="middle" font-family="DM Sans" ${clicavel?`style="cursor:pointer" onclick="showProva('${p.id}')"`:''}>${p.sigla||p.nome}</text>`;
   });
 
-  d.clubes.forEach((clube,ci)=>{
-    const cor = corDoClube(clube);
-    const pontosArr = linhas[clube]; // já inclui o ponto Partida no índice 0
-    let pathFinal="", pathPrev="";
+  // pré-calcula, por clube: cor efetiva, pontosArr, lastFinalPoint
+  const infoClube = {};
+  d.clubes.forEach(clube=>{
+    const destacado = !emModoFiltro || selecionados.has(clube);
+    const cor = destacado ? corDoClube(clube) : "#3a4a58"; // cinzento quando não selecionado
+    const pontosArr = linhas[clube];
     let lastFinalPoint=null;
+    pontosArr.forEach((p,i)=>{ if(p.tipo==="final") lastFinalPoint = {i}; });
+    infoClube[clube] = {cor, pontosArr, lastFinalPoint, destacado};
+  });
+
+  // PASSO 1 — desenhar TODAS as linhas primeiro (as não destacadas atrás, as destacadas por cima)
+  const ordemDesenho = d.clubes.slice().sort((a,b)=> (infoClube[a].destacado?1:0) - (infoClube[b].destacado?1:0));
+  ordemDesenho.forEach(clube=>{
+    const {cor, pontosArr, lastFinalPoint, destacado} = infoClube[clube];
+    let pathFinal="";
     pontosArr.forEach((p,i)=>{
       const px=x(i), py=y(p.posicaoGeral);
-      if(p.tipo==="final"){
-        pathFinal += (pathFinal===""?`M${px},${py}`:` L${px},${py}`);
-        lastFinalPoint = {px,py,i};
-      }
+      if(p.tipo==="final") pathFinal += (pathFinal===""?`M${px},${py}`:` L${px},${py}`);
     });
-    // linha tracejada continua a partir do último ponto final (ou da Partida)
     let startIdx = lastFinalPoint ? lastFinalPoint.i : 0;
     let dashPath = "";
     for(let i=startIdx; i<pontosArr.length; i++){
       const p = pontosArr[i]; const px=x(i), py=y(p.posicaoGeral);
       dashPath += (dashPath===""?`M${px},${py}`:` L${px},${py}`);
     }
-    if(pathFinal) svgContent += `<path d="${pathFinal}" fill="none" stroke="${cor}" stroke-width="2.5"/>`;
-    if(dashPath) svgContent += `<path d="${dashPath}" fill="none" stroke="${cor}" stroke-width="2.5" stroke-dasharray="6,5" opacity="0.85"/>`;
-    // pontos — o logo aparece sempre na posição "atual" (última prova já validada, ou Partida se nenhuma o foi)
+    const opacidade = destacado ? 1 : opacidadeApagado;
+    if(pathFinal) svgContent += `<path d="${pathFinal}" fill="none" stroke="${cor}" stroke-width="2.5" opacity="${opacidade}"/>`;
+    if(dashPath) svgContent += `<path d="${dashPath}" fill="none" stroke="${cor}" stroke-width="2.5" stroke-dasharray="6,5" opacity="${opacidade*0.85}"/>`;
+  });
+
+  // PASSO 2 — desenhar TODOS os pontos/logos por cima de todas as linhas
+  ordemDesenho.forEach(clube=>{
+    const {cor, pontosArr, lastFinalPoint, destacado} = infoClube[clube];
     const logo = LOGOS[clube];
     const idxLogo = lastFinalPoint ? lastFinalPoint.i : 0;
+    const opacidade = destacado ? 1 : opacidadeApagado + 0.05;
     pontosArr.forEach((p,i)=>{
       const px=x(i), py=y(p.posicaoGeral);
-      const provaDoPonto = eixoX[i]; // pode ser "Partida" (id null) ou uma prova real
+      const provaDoPonto = eixoX[i];
       if(i === idxLogo && logo){
         const s=24;
+        svgContent += `<g opacity="${opacidade}">`;
         svgContent += `<circle cx="${px}" cy="${py}" r="${s/2+2}" fill="#fff" stroke="${cor}" stroke-width="2"/>`;
-        svgContent += `<image href="${logo}" x="${px-s/2}" y="${py-s/2}" width="${s}" height="${s}" style="cursor:pointer" onclick="showClube('${clube}')"/>`;
+        svgContent += `<image href="${logo}" x="${px-s/2}" y="${py-s/2}" width="${s}" height="${s}" style="cursor:pointer" onclick="toggleSelecaoClube('${clube}')"/>`;
+        svgContent += `</g>`;
       } else if(provaDoPonto.id!=null){
-        svgContent += `<circle cx="${px}" cy="${py}" r="4" fill="${cor}" stroke="#001f3a" stroke-width="1.5" style="cursor:pointer" onclick="showProva('${provaDoPonto.id}')"/>`;
+        svgContent += `<circle cx="${px}" cy="${py}" r="4" fill="${cor}" stroke="${corContornoPonto}" stroke-width="1.5" opacity="${opacidade}" style="cursor:pointer" onclick="showProva('${provaDoPonto.id}')"/>`;
       } else {
-        svgContent += `<circle cx="${px}" cy="${py}" r="4" fill="${cor}" stroke="#001f3a" stroke-width="1.5"/>`;
+        svgContent += `<circle cx="${px}" cy="${py}" r="4" fill="${cor}" stroke="${corContornoPonto}" stroke-width="1.5" opacity="${opacidade}"/>`;
       }
     });
   });
@@ -316,9 +400,12 @@ function renderChart(){
 
   // legenda
   const legend = document.getElementById("legend");
-  legend.innerHTML = d.clubes.map((c,i)=>
-    `<span>${LOGOS[c] ? `<img src="${LOGOS[c]}" style="width:16px;height:16px;object-fit:contain;background:#fff;border-radius:3px;vertical-align:middle;">` : `<span class="dot" style="background:${corDoClube(c)}"></span>`}${c} <span class="small" style="cursor:pointer;text-decoration:underline;margin-left:4px" onclick="showClube('${c}')">ver</span></span>`
-  ).join("") + `<span><span class="dot" style="background:#fff;opacity:.3"></span> tracejado = previsão &nbsp;|&nbsp; contínuo = final</span>`;
+  document.getElementById("btnResetSelecao").innerHTML = emModoFiltro
+    ? `<button class="btn secondary" style="padding:5px 12px; font-size:12px; margin:0;" onclick="limparSelecao()">↺ Mostrar todos</button>`
+    : "";
+  legend.innerHTML = d.clubes.map((c,i)=>{
+    return `<span>${LOGOS[c] ? `<span style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#fff;vertical-align:middle;overflow:hidden;"><img src="${LOGOS[c]}" style="width:16px;height:16px;object-fit:contain;"></span>` : `<span class="dot" style="background:${corDoClube(c)}"></span>`}${c} <span class="small" style="cursor:pointer;text-decoration:underline;margin-left:4px" onclick="showClube('${c}')">ver</span></span>`;
+  }).join("") + `<span><span class="dot" style="background:#fff;opacity:.3"></span> tracejado = previsão &nbsp;|&nbsp; contínuo = final</span>`;
 }
 
 // ---------- PAINEL: DETALHE POR PROVA ----------
@@ -374,10 +461,12 @@ function showClube(clube){
         </tr>`).join("")}
     </table></div>
   `;
+  panel.scrollIntoView({behavior:"smooth", block:"start"});
 }
 
 // ---------- FORM DE INSERÇÃO DE RESULTADOS ----------
 let provaSelecionada = null;
+const RASCUNHOS = {}; // { provaId: { serie_1: {clube: valorDigitado}, serie_2: {...} } } — guarda tudo o que escreves, mesmo antes de "Guardar"
 // ---------- SEEDING (pista/série) POR SESSÃO ----------
 // Padrão "false final" para 16 clubes: melhor 4 clubes pista central primeiro
 const PADRAO_16 = [
@@ -388,17 +477,11 @@ const PADRAO_16 = [
 ];
 
 // devolve ranking de clubes (melhor primeiro) antes da prova, com desempate por contagem de 1ºs, 2ºs, etc.
-function rankingParaSeeding(genero, prova){
-  const d = DATA[genero];
-  if(prova.sessao === 1){
-    // 1ª sessão: usa a classificação do ano anterior (ordem de inserção dos clubes)
-    return d.clubes.slice();
-  }
-  // sessões seguintes: pontos acumulados nas sessões já disputadas (< prova.sessao), com desempate
-  const provasAnteriores = d.provas.filter(p=>p.sessao < prova.sessao && p.validado);
-  const pontos = {}; const contagemPosicoes = {}; // clube -> {1:x,2:y,...}
+// calcula pontos acumulados + contagem de posições (para desempate) a partir de uma lista de provas já validadas
+function calcularPontosEDesempate(d, provasConsideradas){
+  const pontos = {}; const contagemPosicoes = {};
   d.clubes.forEach(c=>{ pontos[c]=0; contagemPosicoes[c]={}; });
-  provasAnteriores.forEach(p=>{
+  provasConsideradas.forEach(p=>{
     const final = classificarFinal(p);
     if(!final) return;
     final.forEach(l=>{
@@ -409,16 +492,32 @@ function rankingParaSeeding(genero, prova){
       }
     });
   });
-  const nClubes = d.clubes.length;
-  return d.clubes.slice().sort((a,b)=>{
+  return {pontos, contagemPosicoes};
+}
+
+// ordena clubes por pontos desc, com desempate por contagem de 1ºs, 2ºs, etc.
+function ordenarComDesempate(clubes, pontos, contagemPosicoes){
+  const nClubes = clubes.length;
+  return clubes.slice().sort((a,b)=>{
     if(pontos[b] !== pontos[a]) return pontos[b]-pontos[a];
-    // desempate: mais 1ºs lugares, depois mais 2ºs, etc.
     for(let pos=1; pos<=nClubes; pos++){
       const ca = contagemPosicoes[a][pos]||0, cb = contagemPosicoes[b][pos]||0;
       if(cb !== ca) return cb-ca;
     }
     return 0;
   });
+}
+
+function rankingParaSeeding(genero, prova){
+  const d = DATA[genero];
+  if(prova.sessao === 1){
+    // 1ª sessão: usa a classificação do ano anterior (ordem de inserção dos clubes)
+    return d.clubes.slice();
+  }
+  // sessões seguintes: pontos acumulados nas sessões já disputadas (< prova.sessao), com desempate
+  const provasAnteriores = d.provas.filter(p=>p.sessao < prova.sessao && p.validado);
+  const {pontos, contagemPosicoes} = calcularPontosEDesempate(d, provasAnteriores);
+  return ordenarComDesempate(d.clubes, pontos, contagemPosicoes);
 }
 
 // devolve mapa clube -> {serie, pista} para uma prova
@@ -448,8 +547,8 @@ function renderProvaSelect(){
   sel.innerHTML = sessoes.map(s=>{
     const provasDaSessao = d.provas.filter(p=>p.sessao===s);
     return `
-      <div style="width:100%; margin-bottom:6px;">
-        <div class="small" style="margin:6px 0 4px; font-weight:700; color:#00c4cc;">${s}ª Sessão</div>
+      <div style="width:100%; margin-bottom:10px; background:var(--bg1); border:1px solid var(--line); border-radius:8px; padding:8px;">
+        <div class="small" style="margin:0 0 6px; font-weight:700; color:#00c4cc;">${s}ª Sessão</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           ${provasDaSessao.map(p=>
             `<div class="chip ${p.id===provaSelecionada?'active':''}" onclick="selecionarProva('${p.id}')">${p.nome}${p.validado?' ✓':''}</div>`
@@ -486,17 +585,17 @@ function renderSerieForm(){
             .sort((a,b)=>(seeding[a.clube]?.pista||0)-(seeding[b.clube]?.pista||0));
           if(inscsDaSerie.length===0) return `<div class="small" style="margin-bottom:10px;">${sk==='serie_1'?'Série 1':'Série 2'}: sem clubes atribuídos.</div>`;
           return `
-          <div style="margin-bottom:14px;">
+          <div style="margin-bottom:14px; background:var(--bg1); border:1px solid var(--line); border-radius:8px; padding:10px;">
             <strong style="font-size:13px;">${sk==='serie_1'?'Série 1':'Série 2'}</strong>
             ${inscsDaSerie.map(insc=>`
               <div style="display:flex;align-items:center;gap:10px;margin:6px 0;">
                 <span style="width:28px; color:#6b8fa8; font-size:12px;">P${seeding[insc.clube]?.pista}</span>
                 <span style="width:130px;">${insc.clube}</span>
-                <input class="tempo" placeholder="ex: 3245" maxlength="6"
+                <input class="tempo" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
                   id="t_${sk}_${insc.clube.replace(/\s/g,'')}"
-                  value="${prova.series[sk]?.find(x=>x.clube===insc.clube)?.tempoRaw || ''}"
+                  value="${RASCUNHOS[prova.id]?.[sk]?.[insc.clube] ?? (prova.series[sk]?.find(x=>x.clube===insc.clube)?.tempoRaw || '')}"
                   ${prova.validado?'disabled':''}
-                  oninput="this.value=this.value.replace(/\\D/g,'')">
+                  oninput="this.value=this.value.replace(/\\D/g,''); guardarRascunho('${prova.id}','${sk}','${insc.clube.replace(/'/g,"\\'")}',this.value)">
               </div>
             `).join("")}
             <button class="btn secondary" ${prova.validado?'disabled':''} onclick="guardarSerie('${sk}')">Guardar ${sk==='serie_1'?'Série 1':'Série 2'}</button>
@@ -525,6 +624,11 @@ function renderSerieForm(){
     </div>
   `;
 }
+function guardarRascunho(provaId, sk, clube, valor){
+  if(!RASCUNHOS[provaId]) RASCUNHOS[provaId] = {};
+  if(!RASCUNHOS[provaId][sk]) RASCUNHOS[provaId][sk] = {};
+  RASCUNHOS[provaId][sk][clube] = valor;
+}
 function guardarSerie(sk){
   const d = DATA[genero];
   const prova = d.provas.find(p=>p.id===provaSelecionada);
@@ -535,6 +639,8 @@ function guardarSerie(sk){
     return {clube:insc.clube, nadador:insc.nadador, tempoRaw:val, tempo: val?parseTempo(val):null};
   }).filter(r=>r.tempoRaw);
   prova.series[sk] = resultados;
+  // já está guardado "a sério" — pode limpar o rascunho desta série (mantém o da outra série intacto)
+  if(RASCUNHOS[prova.id]) delete RASCUNHOS[prova.id][sk];
   renderSerieForm();
   renderChart();
 }
@@ -563,23 +669,18 @@ let PREV_RANKING = { feminino: null, masculino: null }; // posição de cada clu
 
 function renderTabelaClassificacao(){
   const d = DATA[genero];
-  const acumulado = {}; d.clubes.forEach(c=>acumulado[c]=0);
   let nProvasValidadas = 0;
   let ultimaAtualizacao = null;
-  d.provas.forEach(prova=>{
-    if(!prova.validado) return;
+  const provasValidadas = d.provas.filter(prova=>{
+    if(!prova.validado) return false;
     nProvasValidadas++;
     if(prova.validadoEm && (!ultimaAtualizacao || prova.validadoEm > ultimaAtualizacao)){
       ultimaAtualizacao = prova.validadoEm;
     }
-    const final = classificarFinal(prova);
-    if(!final) return;
-    d.clubes.forEach(c=>{
-      const entry = final.find(l=>l.clube===c);
-      acumulado[c] += entry ? entry.pontos : 0;
-    });
+    return true;
   });
-  const ranking = d.clubes.slice().sort((a,b)=>acumulado[b]-acumulado[a]);
+  const {pontos: acumulado, contagemPosicoes} = calcularPontosEDesempate(d, provasValidadas);
+  const ranking = ordenarComDesempate(d.clubes, acumulado, contagemPosicoes);
   const posAtual = {}; ranking.forEach((c,i)=>posAtual[c]=i+1);
 
   // posição prevista final da época (mistura real+previsão em todas as provas, via calcularSeries)
@@ -591,7 +692,18 @@ function renderTabelaClassificacao(){
   });
 
   // posição do ano anterior = ordem em que os clubes foram inseridos em d.clubes
-  const posAnoAnterior = {}; d.clubes.forEach((c,i)=>posAnoAnterior[c]=i+1);
+  // os últimos 3 são promovidos da 2ª divisão, não têm posição na 1ª — mostram o lugar de promoção
+  const posAnoAnterior = {};
+  const nClubesTotal = d.clubes.length;
+  d.clubes.forEach((c,i)=>{
+    const rank = i+1;
+    if(rank > nClubesTotal - 3){
+      const lugarPromocao = rank - (nClubesTotal - 3); // 1, 2 ou 3
+      posAnoAnterior[c] = `${lugarPromocao}º 2ª div.`;
+    } else {
+      posAnoAnterior[c] = `${rank}º`;
+    }
+  });
 
   // tendência: compara com a última renderização guardada
   const anterior = PREV_RANKING[genero];
@@ -608,31 +720,34 @@ function renderTabelaClassificacao(){
   const zonaDespromocao = 3; // últimos 3 lugares
 
   function setaTendencia(clube){
-    if(!anterior || anterior[clube]==null) return `<span style="color:#6b8fa8;">–</span>`;
+    if(!anterior || anterior[clube]==null) return `<span style="color:#6b8fa8; font-size:11px;">–</span>`;
     const antes = anterior[clube], agora = posAtual[clube];
-    if(agora < antes) return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 4 L20 16 L4 16 Z" fill="#27ae60"/></svg>`;
-    if(agora > antes) return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 20 L20 8 L4 8 Z" fill="#e74c3c"/></svg>`;
-    return `<svg width="14" height="14" viewBox="0 0 24 24"><line x1="4" y1="12" x2="20" y2="12" stroke="#6b8fa8" stroke-width="3"/></svg>`;
+    if(agora < antes) return `<svg width="3" height="3" viewBox="0 0 24 24" fill="none" style="vertical-align:middle;"><path d="M12 4 L20 16 L4 16 Z" fill="#27ae60"/></svg>`;
+    if(agora > antes) return `<svg width="3" height="3" viewBox="0 0 24 24" fill="none" style="vertical-align:middle;"><path d="M12 20 L20 8 L4 8 Z" fill="#e74c3c"/></svg>`;
+    return `<svg width="3" height="3" viewBox="0 0 24 24" style="vertical-align:middle;"><line x1="4" y1="12" x2="20" y2="12" stroke="#6b8fa8" stroke-width="3"/></svg>`;
   }
 
   document.getElementById("tabelaClassGeral").innerHTML = `
     <tr>
-      <th>Pos</th><th></th><th>Clube</th><th>Pontos</th><th>Tend.</th>
-      <th>Pts. Prev.</th><th>Pos. Prev.</th><th>Ano Ant.</th>
+      <th></th><th></th><th></th><th>P</th><th>D</th><th></th>
+      <th>PP</th><th>CFP</th><th>C25</th>
     </tr>
     ${ranking.map((c,i)=>{
       const pos = i+1;
       const emDespromocao = pos > nClubes - zonaDespromocao;
+      const proximoClube = ranking[i+1];
+      const diferenca = proximoClube ? (acumulado[c] - acumulado[proximoClube]) : null;
       return `
       <tr style="${emDespromocao ? 'background:rgba(231,76,60,.08);' : ''}">
-        <td>${pos}º ${emDespromocao?'<span title="Zona de despromoção" style="color:#e74c3c;font-size:10px;">▼D</span>':''}</td>
-        <td>${LOGOS[c] ? `<img src="${LOGOS[c]}" style="width:22px;height:22px;object-fit:contain;vertical-align:middle;">` : ''}</td>
-        <td>${c}</td>
-        <td>${acumulado[c]}</td>
-        <td>${setaTendencia(c)}</td>
-        <td>${previsaoFinal[c].pontos}</td>
-        <td>${previsaoFinal[c].posicaoGeral}º</td>
-        <td>${posAnoAnterior[c]}º</td>
+        <td class="num">${pos}º ${emDespromocao?'<span title="Zona de despromoção" style="color:#e74c3c;font-size:10px;">▼D</span>':''}</td>
+        <td style="cursor:pointer;" onclick="showClube('${c}')">${LOGOS[c] ? `<img src="${LOGOS[c]}" style="width:22px;height:22px;object-fit:contain;vertical-align:middle;">` : ''}</td>
+        <td style="cursor:pointer; max-width:90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px;" title="${c}" onclick="showClube('${c}')">${c}</td>
+        <td class="num">${acumulado[c]}</td>
+        <td class="num">${diferenca!=null ? '+'+diferenca : '—'}</td>
+        <td class="num">${setaTendencia(c)}</td>
+        <td class="num">${previsaoFinal[c].pontos}</td>
+        <td class="num">${previsaoFinal[c].posicaoGeral}º</td>
+        <td class="num">${posAnoAnterior[c]}</td>
       </tr>`;
     }).join("")}
   `;
@@ -660,11 +775,19 @@ document.getElementById("genToggle").addEventListener("click",e=>{
   renderTabelaClassificacao();
 });
 
+// ---------- TEMA CLARO/ESCURO ----------
+function alternarTema(){
+  const claro = document.body.classList.toggle('tema-claro');
+  document.getElementById('btnTema').textContent = claro ? '🌙 Modo escuro' : '☀ Modo claro';
+  renderChart(); // recalcula cores do gráfico (eixos, contornos) para o novo tema
+}
+
 // init
 renderChart();
 renderProvaSelect();
 renderSerieForm();
 renderTabelaClassificacao();
 </script>
+</div>
 </body>
 </html>
