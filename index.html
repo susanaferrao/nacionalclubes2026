@@ -36,7 +36,7 @@
   *{box-sizing:border-box;}
   body{
     margin:0; background:#001f3a;
-    color:var(--text); font-family:'DM Sans',sans-serif; min-height:100vh; padding:16px;
+    color:var(--text); font-family:'DM Sans',sans-serif; min-height:100vh; min-height:100dvh; padding:16px;
     position:relative;
   }
   /* efeito "água" — manchas de cor de fundo, iguais ao Swimmin */
@@ -127,15 +127,15 @@
 <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
   <h1 style="margin:0;">Previsão de Classificação — Protótipo</h1>
   <div style="display:flex; gap:8px; align-items:center;">
-    <span id="statusSync" class="small" style="color:var(--text-dim);">🔄 a ligar…</span>
-    <button id="btnAdmin" onclick="abrirLogin()" class="btn secondary" style="padding:6px 10px; font-size:11px; white-space:nowrap;">🔒 Área treinador</button>
-    <button id="btnTema" onclick="alternarTema()" class="btn secondary" style="padding:6px 12px; font-size:12px; white-space:nowrap;">☀ Modo claro</button>
+    <span id="statusSync" class="small" style="color:var(--text-dim);">a ligar…</span>
+    <button id="btnAdmin" onclick="abrirLogin()" class="btn secondary" style="padding:6px 10px; font-size:11px; white-space:nowrap;">Área treinador</button>
+    <button id="btnTema" onclick="alternarTema()" class="btn secondary" style="padding:6px 12px; font-size:12px; white-space:nowrap;">Modo claro</button>
   </div>
 </div>
-<p class="small" style="margin:4px 0 12px; color:var(--accent2);">⚠ Resultados não oficiais — consultar a FPN para resultados oficiais.</p>
+<p class="small" style="margin:4px 0 12px; color:var(--accent2);">Aviso: resultados não oficiais — consultar a FPN para resultados oficiais.</p>
 
 <div id="painelLogin" class="card" style="display:none;">
-  <div class="panel-title"><h3>Área do treinador</h3><span class="close-x" onclick="document.getElementById('painelLogin').style.display='none'">✕</span></div>
+  <div class="panel-title"><h3>Área do treinador</h3><span class="close-x" onclick="document.getElementById('painelLogin').style.display='none'">X</span></div>
   <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
     <input id="loginEmail" type="email" placeholder="Email" style="background:var(--bg1); border:1px solid var(--line); color:var(--text); padding:8px; border-radius:6px; flex:1; min-width:180px;">
     <input id="loginPass" type="password" placeholder="Palavra-passe" style="background:var(--bg1); border:1px solid var(--line); color:var(--text); padding:8px; border-radius:6px; flex:1; min-width:140px;">
@@ -169,7 +169,7 @@
 <div class="card" id="cardInsercao" style="display:none;">
   <h3>Inserir resultados de série</h3>
   <p class="small">Área visível só para ti. Tudo o que gravares ou validares aqui é enviado automaticamente para todos os telemóveis ligados.</p>
-  <button class="btn secondary" style="margin-bottom:10px;" onclick="publicarNoFirestore(genero).then(()=>alert('Dados publicados para todos os dispositivos.'))">📤 Publicar dados atuais (uso manual/inicial)</button>
+  <button class="btn secondary" style="margin-bottom:10px;" onclick="publicarNoFirestore(genero).then(()=>alert('Dados publicados para todos os dispositivos.'))">Publicar dados atuais (uso manual/inicial)</button>
   <div class="prova-select" id="provaSelect"></div>
   <div id="serieForm"></div>
 </div>
@@ -228,7 +228,7 @@ function fazerLogin(){
 _auth.onAuthStateChanged(user=>{
   souAdmin = !!(user && user.email === ADMIN_EMAIL);
   document.getElementById('cardInsercao').style.display = souAdmin ? 'block' : 'none';
-  document.getElementById('btnAdmin').textContent = souAdmin ? '🔓 Sair (treinadora)' : '🔒 Área treinador';
+  document.getElementById('btnAdmin').textContent = souAdmin ? 'Sair (treinadora)' : 'Área treinador';
   if(souAdmin) document.getElementById('painelLogin').style.display = 'none';
 });
 
@@ -246,10 +246,10 @@ function ligarSincronizacao(){
       } else {
         firestorePronto[g] = true; // documento ainda não existe — usa os dados locais como ponto de partida
       }
-      document.getElementById('statusSync').textContent = '🟢 sincronizado';
+      document.getElementById('statusSync').textContent = 'sincronizado';
       if(g === genero) renderTudo();
     }, err=>{
-      document.getElementById('statusSync').textContent = '⚠ sem ligação';
+      document.getElementById('statusSync').textContent = 'sem ligação';
       console.error('Firestore erro:', err);
     });
   });
@@ -329,12 +329,14 @@ function classificarFinal(prova){
 // e tempo de inscrição (previsão) para quem ainda não nadou
 function classificarPrevia(prova){
   const temposReais = {};
+  const desclassificadosReais = {};
   ['serie_1','serie_2'].forEach(sk=>{
-    (prova.series[sk]||[]).forEach(r=>{ temposReais[r.clube] = r.tempo; });
+    (prova.series[sk]||[]).forEach(r=>{ temposReais[r.clube] = r.tempo; desclassificadosReais[r.clube] = r.desclassificado||false; });
   });
   const lista = prova.inscricoes.map(i=>({
     clube:i.clube, nadador:i.nadador,
-    tempo: temposReais[i.clube] != null ? temposReais[i.clube] : parseTempo(i.tempo_insc)
+    tempo: temposReais[i.clube] != null ? temposReais[i.clube] : parseTempo(i.tempo_insc),
+    desclassificado: desclassificadosReais[i.clube] || false
   }));
   return classificar(lista);
 }
@@ -503,7 +505,7 @@ function renderChart(){
   // legenda
   const legend = document.getElementById("legend");
   document.getElementById("btnResetSelecao").innerHTML = emModoFiltro
-    ? `<button class="btn secondary" style="padding:5px 12px; font-size:12px; margin:0;" onclick="limparSelecao()">↺ Mostrar todos</button>`
+    ? `<button class="btn secondary" style="padding:5px 12px; font-size:12px; margin:0;" onclick="limparSelecao()">Mostrar todos</button>`
     : "";
   legend.innerHTML = d.clubes.map((c,i)=>{
     return `<span>${LOGOS[c] ? `<span style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#fff;vertical-align:middle;overflow:hidden;"><img src="${LOGOS[c]}" style="width:16px;height:16px;object-fit:contain;"></span>` : `<span class="dot" style="background:${corDoClube(c)}"></span>`}${c} <span class="small" style="cursor:pointer;text-decoration:underline;margin-left:4px" onclick="showClube('${c}')">ver</span></span>`;
@@ -520,7 +522,7 @@ function showProva(provaId){
   panel.innerHTML = `
     <div class="panel-title">
       <h3>${prova.nome} <span class="badge ${tipo==='final'?'final':'prev'}">${tipo==='final'?'FINAL':'PREVISTO'}</span></h3>
-      <span class="close-x" onclick="document.getElementById('detailPanel').style.display='none'">✕</span>
+      <span class="close-x" onclick="document.getElementById('detailPanel').style.display='none'">X</span>
     </div>
     <div class="table-scroll"><table>
       <tr><th>Pos</th><th>Clube</th><th>Nadador</th><th>Tempo</th><th>Pts</th></tr>
@@ -549,7 +551,7 @@ function showClube(clube){
   panel.innerHTML = `
     <div class="panel-title">
       <h3>${clube}</h3>
-      <span class="close-x" onclick="document.getElementById('detailPanel').style.display='none'">✕</span>
+      <span class="close-x" onclick="document.getElementById('detailPanel').style.display='none'">X</span>
     </div>
     <div class="table-scroll"><table>
       <tr><th>Prova</th><th>Nadador</th><th>Pos</th><th>Pts</th><th>Estado</th></tr>
@@ -569,6 +571,7 @@ function showClube(clube){
 // ---------- FORM DE INSERÇÃO DE RESULTADOS ----------
 let provaSelecionada = null;
 const RASCUNHOS = {}; // { provaId: { serie_1: {clube: valorDigitado}, serie_2: {...} } } — guarda tudo o que escreves, mesmo antes de "Guardar"
+const DESCLASSIFICADOS = {}; // { provaId: { clube: true/false } }
 // ---------- SEEDING (pista/série) POR SESSÃO ----------
 // Padrão "false final" para 16 clubes: melhor 4 clubes pista central primeiro
 const PADRAO_16 = [
@@ -653,7 +656,7 @@ function renderProvaSelect(){
         <div class="small" style="margin:0 0 6px; font-weight:700; color:#00c4cc;">${s}ª Sessão</div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           ${provasDaSessao.map(p=>
-            `<div class="chip ${p.id===provaSelecionada?'active':''}" onclick="selecionarProva('${p.id}')">${p.nome}${p.validado?' ✓':''}</div>`
+            `<div class="chip ${p.id===provaSelecionada?'active':''}" onclick="selecionarProva('${p.id}')">${p.nome}${p.validado?' (validada)':''}</div>`
           ).join("")}
         </div>
       </div>`;
@@ -677,7 +680,7 @@ function renderSerieForm(){
   form.innerHTML = `
     <div style="display:flex; gap:20px; flex-wrap:wrap;">
       <div style="flex:1; min-width:260px;">
-        <div class="small" style="margin-bottom:8px;">Série 1: ${prova.series.serie_1?'✓ inserida':'por inserir'} &nbsp;|&nbsp; Série 2: ${prova.series.serie_2?'✓ inserida':'por inserir'}
+        <div class="small" style="margin-bottom:8px;">Série 1: ${prova.series.serie_1?'inserida':'por inserir'} &nbsp;|&nbsp; Série 2: ${prova.series.serie_2?'inserida':'por inserir'}
           ${prova.validado?'&nbsp;|&nbsp;<span class="badge final">VALIDADA</span>':''}
         </div>
         <p class="small">Pistas atribuídas com base na classificação: ${origemSeeding}</p>
@@ -689,23 +692,30 @@ function renderSerieForm(){
           return `
           <div style="margin-bottom:14px; background:var(--bg1); border:1px solid var(--line); border-radius:8px; padding:10px;">
             <strong style="font-size:13px;">${sk==='serie_1'?'Série 1':'Série 2'}</strong>
-            ${inscsDaSerie.map(insc=>`
+            ${inscsDaSerie.map(insc=>{
+              const dq = DESCLASSIFICADOS[prova.id]?.[insc.clube] ?? (prova.series[sk]?.find(x=>x.clube===insc.clube)?.desclassificado || false);
+              return `
               <div style="display:flex;align-items:center;gap:10px;margin:6px 0;">
                 <span style="width:28px; color:#6b8fa8; font-size:12px;">P${seeding[insc.clube]?.pista}</span>
                 <span style="width:130px;">${insc.clube}</span>
                 <input class="tempo" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
                   id="t_${sk}_${insc.clube.replace(/\s/g,'')}"
                   value="${RASCUNHOS[prova.id]?.[sk]?.[insc.clube] ?? (prova.series[sk]?.find(x=>x.clube===insc.clube)?.tempoRaw || '')}"
-                  ${prova.validado?'disabled':''}
+                  ${(prova.validado||dq)?'disabled':''}
                   oninput="this.value=this.value.replace(/\\D/g,''); guardarRascunho('${prova.id}','${sk}','${insc.clube.replace(/'/g,"\\'")}',this.value)">
+                <label style="display:flex; align-items:center; gap:4px; font-size:11px; color:${dq?'#e74c3c':'#6b8fa8'}; cursor:${prova.validado?'default':'pointer'};">
+                  <input type="checkbox" ${dq?'checked':''} ${prova.validado?'disabled':''}
+                    onchange="marcarDesclassificado('${prova.id}','${insc.clube.replace(/'/g,"\\'")}',this.checked)">
+                  Desclassificado
+                </label>
               </div>
-            `).join("")}
+            `;}).join("")}
             <button class="btn secondary" ${prova.validado?'disabled':''} onclick="guardarSerie('${sk}')">Guardar ${sk==='serie_1'?'Série 1':'Série 2'}</button>
           </div>
         `;}).join("")}
         <p class="small">Tempo: 4 díg. = SS,CC · 5 díg. = M:SS,CC · 6 díg. = MM:SS,CC</p>
         <button class="btn" ${(ambasSeries && !prova.validado)?'':'disabled'} onclick="validarProva()">
-          ${prova.validado ? 'Validado ✓' : 'Validar classificação final'}
+          ${prova.validado ? 'Validado' : 'Validar classificação final'}
         </button>
         ${!ambasSeries && !prova.validado ? '<p class="small">Precisas das 2 séries para validar.</p>':''}
         ${prova.validado ? `<button class="btn secondary" onclick="reabrirProva()">Reabrir (corrigir)</button>`:''}
@@ -731,6 +741,11 @@ function guardarRascunho(provaId, sk, clube, valor){
   if(!RASCUNHOS[provaId][sk]) RASCUNHOS[provaId][sk] = {};
   RASCUNHOS[provaId][sk][clube] = valor;
 }
+function marcarDesclassificado(provaId, clube, valor){
+  if(!DESCLASSIFICADOS[provaId]) DESCLASSIFICADOS[provaId] = {};
+  DESCLASSIFICADOS[provaId][clube] = valor;
+  renderSerieForm();
+}
 function guardarSerie(sk){
   const d = DATA[genero];
   const prova = d.provas.find(p=>p.id===provaSelecionada);
@@ -738,8 +753,9 @@ function guardarSerie(sk){
   const inscsDaSerie = prova.inscricoes.filter(insc=>seeding[insc.clube]?.serie===sk);
   const resultados = inscsDaSerie.map(insc=>{
     const val = document.getElementById(`t_${sk}_${insc.clube.replace(/\s/g,'')}`).value;
-    return {clube:insc.clube, nadador:insc.nadador, tempoRaw:val, tempo: val?parseTempo(val):null};
-  }).filter(r=>r.tempoRaw);
+    const dq = DESCLASSIFICADOS[prova.id]?.[insc.clube] || false;
+    return {clube:insc.clube, nadador:insc.nadador, tempoRaw: dq?'':val, tempo: (val&&!dq)?parseTempo(val):null, desclassificado:dq};
+  }).filter(r=>r.tempoRaw || r.desclassificado);
   prova.series[sk] = resultados;
   // já está guardado "a sério" — pode limpar o rascunho desta série (mantém o da outra série intacto)
   if(RASCUNHOS[prova.id]) delete RASCUNHOS[prova.id][sk];
@@ -891,7 +907,7 @@ document.getElementById("genToggle").addEventListener("click",e=>{
 // ---------- TEMA CLARO/ESCURO ----------
 function alternarTema(){
   const claro = document.body.classList.toggle('tema-claro');
-  document.getElementById('btnTema').textContent = claro ? '🌙 Modo escuro' : '☀ Modo claro';
+  document.getElementById('btnTema').textContent = claro ? 'Modo escuro' : 'Modo claro';
   renderChart(); // recalcula cores do gráfico (eixos, contornos) para o novo tema
 }
 
