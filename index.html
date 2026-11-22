@@ -44,6 +44,22 @@
       #f2f5f4;
     --fundo-linhas: none;
   }
+
+  /* ---- tema claro: bordas, campos e botões visíveis (as bordas brancas desapareciam) ---- */
+  body.tema-claro [style*="border:1px solid var(--line)"]{border-color:rgba(26,46,58,.28) !important;}
+  body.tema-claro [style*="border-top:1px solid var(--line)"]{border-top-color:rgba(26,46,58,.18) !important;}
+  body.tema-claro [style*="border-bottom:1px solid var(--line)"]{border-bottom-color:rgba(26,46,58,.18) !important;}
+  body.tema-claro [style*="background:var(--line)"]{background:rgba(26,46,58,.14) !important;}
+  body.tema-claro input.tempo, body.tema-claro input[type=text], body.tema-claro input[type=email], body.tema-claro input[type=password], body.tema-claro textarea{
+    background:#ffffff !important; border:1.5px solid rgba(26,46,58,.38) !important; color:#1a2e3a;
+  }
+  body.tema-claro input.tempo:focus, body.tema-claro textarea:focus{border-color:#34A0A4 !important; box-shadow:0 0 0 3px rgba(52,160,164,.18);}
+  body.tema-claro .btn{background:#34A0A4; color:#ffffff; border:1.5px solid #34A0A4;}
+  body.tema-claro .btn:disabled{background:#c9d6da; border-color:#c9d6da; color:#6a8fa0; cursor:not-allowed;}
+  body.tema-claro .btn.secondary{background:#ffffff; color:#1a2e3a; border:1.5px solid rgba(26,46,58,.38);}
+  body.tema-claro th, body.tema-claro td{border-bottom-color:rgba(26,46,58,.12);}
+  body.tema-claro .chip{border-color:rgba(26,46,58,.28);}
+  body.tema-claro .toggle{border-color:rgba(26,46,58,.2);}
   *{box-sizing:border-box;}
   body{
     margin:0; background:#0d1f3c;
@@ -499,7 +515,8 @@ function renderChart(){
   const d = DATA[genero];
   const linhas = calcularSeries(d.clubes, d.provas);
   const svg = document.getElementById("chart");
-  const W=800,H=607,padL=68,padR=60,padT=32,padB=78;
+  const W=800,H=(d.clubes.length>20 ? 32+78+16+(d.clubes.length-1)*30 : 607),padL=68,padR=60,padT=32,padB=78;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const provas = d.provas.slice().sort((a,b)=>a.ordem-b.ordem);
   // eixo X agora inclui o ponto "Partida" antes da 1ª prova
   const eixoX = [{id:null, sigla:"Partida", nome:"Partida"}, ...provas];
@@ -574,7 +591,7 @@ function renderChart(){
       const px=x(i), py=y(p.posicaoGeral);
       const provaDoPonto = eixoX[i];
       if(i === idxLogo && logo){
-        const s=24;
+        const s=(nClubes>20?22:24);
         const clipId = `clip_${clube.replace(/[^a-zA-Z0-9]/g,'')}`;
         svgContent += `<g opacity="${opacidade}">`;
         svgContent += `<circle cx="${px}" cy="${py}" r="${s/2+2}" fill="#fff" stroke="${cor}" stroke-width="2"/>`;
